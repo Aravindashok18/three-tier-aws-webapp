@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Break this AWS stack | Three-tier web app</title>
+<meta name="description" content="Runs a real CloudFormation template through its real security tests in your browser. Switch on a mistake and see which test catches it.">
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--ink:#15211c;--mute:#55635c;--line:#d5dcd6;--ok:#17693f;--okbg:#e3f1e8;--bad:#b3301a;--badbg:#fbe7e2;--accent:#1f4f7a}
+@media (prefers-color-scheme:dark){:root{--bg:#101613;--card:#18211d;--ink:#e6ede8;--mute:#9dada4;--line:#2d3a34;--ok:#6fcf97;--okbg:#17301f;--bad:#ff9c86;--badbg:#3a1c15;--accent:#8fc1ec}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-size:19px;margin:0 0 12px}
+p{margin:0 0 12px;max-width:66ch}
+a{color:var(--accent)}
+.links{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 22px}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,400px)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.sw{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+.sw:first-of-type{border-top:0;padding-top:0}
+.sw input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--bad)}
+.sw b{display:block}
+.sw span span{color:var(--mute);font-size:14.5px}
+button{font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.score{border-radius:10px;padding:14px 18px;margin:16px 0;font-size:18px;font-weight:650;background:var(--okbg);color:var(--ok)}
+.score.bad{background:var(--badbg);color:var(--bad)}
+.score.wait{background:var(--card);color:var(--mute);border:1px solid var(--line)}
+.score small{display:block;font-weight:400;font-size:14.5px;color:var(--ink)}
+.tests{list-style:none;margin:0 0 14px;padding:0}
+.tests li{padding:7px 0 7px 26px;position:relative;border-top:1px solid var(--line);font-size:15px}
+.tests li::before{content:"✓";position:absolute;left:3px;color:var(--ok);font-weight:700}
+.tests li.fail{color:var(--bad);font-weight:600}
+.tests li.fail::before{content:"✕";color:var(--bad)}
+.tests li.skip{color:var(--mute)}
+.tests li.skip::before{content:"–";color:var(--mute)}
+h3{font-size:14px;color:var(--mute);font-weight:600;margin:14px 0 2px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.tests code{display:block;font-weight:400;overflow-wrap:anywhere;margin-top:2px}
+pre span{white-space:pre-wrap;overflow-wrap:anywhere}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 10px;overflow:auto;max-width:100%}
+pre .d{color:var(--bad)}pre .a{color:var(--ok)}
+svg text{fill:var(--ink);font:13px ui-sans-serif,system-ui,sans-serif}
+svg .t{font-weight:650}svg .m{fill:var(--mute);font-size:11.5px}
+svg .box{fill:var(--card);stroke:var(--ink);stroke-width:1.3}
+svg .zone{fill:none;stroke:var(--mute);stroke-dasharray:4 4}
+svg .flow{stroke:var(--ok);stroke-width:2.2;fill:none}
+svg .risk{stroke:var(--bad);stroke-width:2.6;fill:none;stroke-dasharray:6 5;visibility:hidden}
+svg .risk.on{visibility:visible}
+svg .box.on{stroke:var(--bad);stroke-width:3}
+.note{color:var(--mute);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>Break this AWS stack</h1>
+<p>This is a three-tier web app on AWS, written as one CloudFormation template. Switch on a common mistake below. The project's own security tests then run in your browser and show whether they catch it.</p>
+<nav class="links" aria-label="Project links">
+<a href="https://github.com/Aravindashok18/three-tier-aws-webapp">Code on GitHub</a>
+<a href="https://github.com/Aravindashok18/three-tier-aws-webapp/blob/main/infra/three-tier.yaml">CloudFormation template</a>
+<a href="https://github.com/Aravindashok18/three-tier-aws-webapp/blob/main/tests/test_template.py">Security tests</a>
+</nav>
+
+<div class="grid">
+<section class="card" aria-labelledby="h-sw">
+<h2 id="h-sw">Add a mistake</h2>
+<div id="switches"></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button id="all" disabled>Add all six</button><button id="reset" disabled>Undo all</button></div>
+</section>
+
+<section class="card" aria-labelledby="h-map">
+<h2 id="h-map">The stack</h2>
+<svg viewBox="0 0 360 430" role="img" aria-label="Internet traffic reaches a load balancer, which forwards to two EC2 servers. The servers read a private MySQL database and an S3 bucket." style="width:100%;height:auto;display:block">
+<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--ok)"/></marker>
+<marker id="rr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--bad)"/></marker></defs>
+<rect class="box" x="115" y="8" width="130" height="34" rx="17"/><text class="t" x="180" y="30" text-anchor="middle">Internet</text>
+<rect class="zone" x="24" y="76" width="312" height="206" rx="8"/><text class="m" x="34" y="93">Public subnets</text>
+<rect class="box" x="95" y="100" width="170" height="44" rx="6"/><text class="t" x="180" y="119" text-anchor="middle">Load balancer</text><text class="m" x="180" y="135" text-anchor="middle">ports 80 and 443</text>
+<rect class="box" data-n="imds" x="60" y="190" width="108" height="50" rx="6"/><text class="t" x="114" y="211" text-anchor="middle">EC2 server</text><text class="m" x="114" y="228" text-anchor="middle">Nginx + app</text>
+<rect class="box" data-n="imds" x="192" y="190" width="108" height="50" rx="6"/><text class="t" x="246" y="211" text-anchor="middle">EC2 server</text><text class="m" x="246" y="228" text-anchor="middle">Nginx + app</text>
+<rect class="box" data-n="iam" x="125" y="250" width="110" height="24" rx="12"/><text class="m" x="180" y="266" text-anchor="middle">IAM role: read only</text>
+<rect class="zone" x="24" y="326" width="170" height="92" rx="8"/><text class="m" x="104" y="343">Private subnets</text>
+<rect class="box" data-n="db" x="44" y="352" width="130" height="50" rx="6"/><text class="t" x="109" y="373" text-anchor="middle">RDS MySQL</text><text class="m" x="109" y="390" text-anchor="middle">port 3306, app only</text>
+<rect class="box" data-n="s3" x="220" y="352" width="116" height="50" rx="6"/><text class="t" x="278" y="373" text-anchor="middle">S3 bucket</text><text class="m" x="278" y="390" text-anchor="middle">private, encrypted</text>
+<path class="flow" marker-end="url(#ar)" d="M180 42V98"/>
+<path class="flow" marker-end="url(#ar)" d="M150 144L120 188"/><path class="flow" marker-end="url(#ar)" d="M210 144L240 188"/>
+<path class="flow" marker-end="url(#ar)" d="M92 240V350"/><path class="flow" marker-end="url(#ar)" d="M282 240V350"/>
+<path class="risk" data-r="app" marker-end="url(#rr)" d="M245 25H322V215H302"/>
+<path class="risk" data-r="db" marker-end="url(#rr)" d="M115 25H12V377H42"/>
+<path class="risk" data-r="s3" marker-end="url(#rr)" d="M245 18H350V377H338"/>
+<path class="risk" data-r="route" marker-end="url(#rr)" d="M194 336H207V300H311V60H222V44"/>
+</svg>
+</section>
+</div>
+
+<div class="score wait" id="score" role="status" aria-live="polite">Loading Python in your browser…<small>The first load takes a few seconds.</small></div>
+
+<div class="grid">
+<section class="card" aria-labelledby="h-t"><h2 id="h-t">Test results</h2><div id="tests"><p class="note">The tests run once Python has loaded.</p></div></section>
+<section class="card" aria-labelledby="h-d"><h2 id="h-d">What changed in the template</h2><div id="diff"><p class="note">Nothing yet. This is the template as it is on GitHub.</p></div></section>
+</div>
+
+<section style="margin-top:22px">
+<h2>What this page does not do</h2>
+<p class="note">It doesn't create anything in AWS, so it costs nothing and needs no account. It runs the template checks only. The project's other tests cover the app, the Bash scripts, Nginx and MySQL, and they run from the command line. The syntax check (cfn-lint) is skipped here because it needs a command-line tool.</p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+const MISTAKES=[
+ {id:"db",name:"Make the database public",why:"Anyone on the internet could try to log in to MySQL.",from:"      PubliclyAccessible: false",to:"      PubliclyAccessible: true"},
+ {id:"app",name:"Open the servers to everyone",why:"Visitors could go around the load balancer.",from:"      SourceSecurityGroupId: !Ref AlbSecurityGroup\n      Description: HTTP from the load balancer only",to:"      CidrIp: 0.0.0.0/0\n      Description: HTTP from the load balancer only"},
+ {id:"s3",name:"Allow public files in the S3 bucket",why:"One wrong upload setting would expose a file.",from:"        BlockPublicAcls: true",to:"        BlockPublicAcls: false"},
+ {id:"imds",name:"Allow the old metadata service (IMDSv1)",why:"A bug in the app could leak the server's AWS keys.",from:"          HttpTokens: required # IMDSv2 only",to:"          HttpTokens: optional"},
+ {id:"iam",name:"Give the servers full S3 access (s3:*)",why:"A hacked server could delete every release.",from:"                Action: s3:GetObject",to:"                Action: \"s3:*\""},
+ {id:"route",name:"Give the private subnets an internet route",why:"The database network would no longer be cut off.",from:"  PrivateSubnetARouteTableAssociation:",to:"  PrivateDefaultRoute:\n    Type: AWS::EC2::Route\n    Properties:\n      RouteTableId: !Ref PrivateRouteTable\n      DestinationCidrBlock: 0.0.0.0/0\n      GatewayId: !Ref InternetGateway\n\n  PrivateSubnetARouteTableAssociation:"}
+];
+const FILES=["infra/three-tier.yaml","tests/test_template.py","scripts/bootstrap.sh","scripts/deploy.sh","scripts/healthcheck.sh","config/nginx-webapp.conf.template","config/webapp.service"];
+const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+$("#switches").innerHTML=MISTAKES.map(m=>`<label class="sw"><input type="checkbox" value="${m.id}" disabled><span><b>${esc(m.name)}</b><span>${esc(m.why)}</span></span></label>`).join("");
+const boxes=[...document.querySelectorAll("#switches input")];
+let py,original;
+const RUNNER=`
+import sys, types, re, json, traceback, importlib, inspect
+class _Skip(Exception): pass
+def _skip(msg=""): raise _Skip(msg)
+stub = types.ModuleType("pytest")
+stub.fixture = lambda *a, **k: (a[0] if a and callable(a[0]) else (lambda f: f))
+stub.skip = _skip
+sys.modules["pytest"] = stub
+sys.path[:0] = ["/proj/tests", "/lib_yaml"]
+import test_template as T
+
+def run():
+    source = open("/proj/tests/test_template.py").read().splitlines()
+    group, order = "", []
+    for line in source:
+        head = re.match(r"# --- (.+?) -+$", line)
+        if head: group = head.group(1)
+        name = re.match(r"def (test_\\w+)", line)
+        if name: order.append((group, name.group(1)))
+    results = []
+    for group, name in order:
+        test = getattr(T, name)
+        try:
+            args = [T.yaml.load(T.TEMPLATE.read_text(), Loader=T.CfnLoader)] if inspect.signature(test).parameters else []
+            test(*args)
+            state, detail = "pass", ""
+        except _Skip:
+            state, detail = "skip", "needs the command-line tool"
+        except Exception as error:
+            frame = traceback.extract_tb(error.__traceback__)[-1]
+            state, detail = "fail", (frame.line or repr(error))
+        results.append({"group": group, "name": name, "state": state, "detail": detail})
+    return json.dumps(results)
+`;
+function draw(){
+  const on=new Set(boxes.filter(b=>b.checked).map(b=>b.value));
+  document.querySelectorAll("[data-r]").forEach(e=>e.classList.toggle("on",on.has(e.dataset.r)));
+  document.querySelectorAll("[data-n]").forEach(e=>e.classList.toggle("on",on.has(e.dataset.n)));
+  let text=original; const picked=MISTAKES.filter(m=>on.has(m.id));
+  for(const m of picked) text=text.replace(m.from,()=>m.to);
+  py.FS.writeFile("/proj/infra/three-tier.yaml",text);
+  const r=JSON.parse(py.runPython("run()")), ran=r.filter(t=>t.state!=="skip"), bad=r.filter(t=>t.state==="fail");
+  const s=$("#score"); s.className="score"+(bad.length?" bad":"");
+  const n=picked.length;
+  s.innerHTML=bad.length?`${bad.length} of ${ran.length} security tests failed<small>${n===1?"The mistake was":`The ${n} mistakes were`} caught before anything reached AWS.</small>`
+    :`All ${ran.length} security tests passed<small>${n?"The tests missed this one.":"This is the template as it is on GitHub. Try adding a mistake."}</small>`;
+  let html="",g=null;
+  for(const t of [...bad,...r.filter(t=>t.state!=="fail")]){
+    const head=t.state==="fail"?"Failed":t.group;
+    if(head!==g){html+=(g===null?"":"</ul>")+`<h3>${esc(head[0].toUpperCase()+head.slice(1))}</h3><ul class="tests">`;g=head}
+    const label=t.name==="test_cfn_lint_finds_nothing"?"template syntax check (cfn-lint)":t.name.slice(5).replace(/_/g," ").replace(/\b(ssh|https?|imdsv2|mysql)\b/g,w=>({ssh:"SSH",http:"HTTP",https:"HTTPS",imdsv2:"IMDSv2",mysql:"MySQL"}[w]));
+    html+=`<li class="${t.state==="pass"?"":t.state}">${esc(label[0].toUpperCase()+label.slice(1))}${t.detail?`<code>${esc(t.detail)}</code>`:""}</li>`;
+  }
+  $("#tests").innerHTML=html+"</ul>";
+  $("#diff").innerHTML=n?picked.map(m=>{const a=m.from.split("\n"),b=m.to.split("\n");
+    return `<h3>${esc(m.name)}</h3><pre>${a.filter(l=>!b.includes(l)).map(l=>`<span class="d">- ${esc(l.trim())}</span>`).concat(b.filter(l=>l.trim()&&!a.includes(l)).map(l=>`<span class="a">+ ${esc(l.trim())}</span>`)).join("\n")}</pre>`}).join("")
+    :'<p class="note">Nothing yet. This is the template as it is on GitHub.</p>';
+}
+(async()=>{
+  try{
+    py=await loadPyodide();
+    for(const d of ["/proj","/proj/infra","/proj/tests","/proj/scripts","/proj/config","/lib_yaml"]) py.FS.mkdir(d);
+    await Promise.all(FILES.map(async f=>{const r=await fetch("project/"+f);if(!r.ok)throw Error(f);const t=await r.text();py.FS.writeFile("/proj/"+f,t);if(f.endsWith(".yaml"))original=t}));
+    const z=await fetch("pyyaml.zip"); if(!z.ok)throw Error("pyyaml.zip");
+    py.unpackArchive(await z.arrayBuffer(),"zip",{extractDir:"/lib_yaml"});
+    py.runPython(RUNNER);
+    boxes.forEach(b=>{b.disabled=false;b.addEventListener("change",draw)});
+    $("#all").disabled=$("#reset").disabled=false;
+    $("#all").onclick=()=>{boxes.forEach(b=>b.checked=true);draw()};
+    $("#reset").onclick=()=>{boxes.forEach(b=>b.checked=false);draw()};
+    draw();
+  }catch(e){
+    console.error(e);
+    $("#score").innerHTML="The demo couldn't load Python<small>Check your connection and reload the page. The tests are also on GitHub.</small>";
+  }
+})();
+</script>
+</body>
+</html>
